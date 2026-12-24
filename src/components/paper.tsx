@@ -8,7 +8,14 @@ import type {
   UserPreferences,
 } from "@/lib/types";
 import { FONT_SIZES, MARGINS } from "@/lib/preferences";
-import { defaultLayout, renderTemplateContent, variables } from "@/lib/templates";
+import {
+  attachmentColumns,
+  attachmentsMarker,
+  keyValueRows,
+  recipientLines,
+  resolveLetterText as resolveText,
+} from "@/lib/letter-content";
+import { defaultLayout, variables } from "@/lib/templates";
 
 function Ink() {
   return (
@@ -25,18 +32,6 @@ function Ink() {
       <path d="M6 29C15 7 56-2 52 9S12 39 19 24 36 6 36 6L14 45Q31 8 35 23T59 40M34 32Q51 17 51 22T43 29 56 21L51 29Q68 17 72 6L60 31Q69 18 75 20T64 26Q78 32 82 22 87 18 82 27T93 21L90 26Q102 23 104 15M10 41 133 17M39 39Q76 29 109 31" />
     </svg>
   );
-}
-
-function resolveText(text: string, v: TemplateVariables, raw: boolean) {
-  if (raw) return text;
-  const cleaned =
-    !v.city || !v.date
-      ? text.replace(
-          /\{\{\s*city\s*\}\},\s*\{\{\s*date\s*\}\}/g,
-          v.date ? "{{date}}" : "{{city}}",
-        )
-      : text;
-  return renderTemplateContent(cleaned, v);
 }
 
 function fallbackConfig(d: Draft): TemplateLayoutConfig {
@@ -66,43 +61,16 @@ function renderKeyValueGrid(
   rawLines: string,
   v: TemplateVariables,
   raw: boolean,
-  boldMatcher: (rawLine: string, label: string) => boolean,
-  indented: boolean,
+  kind: "subject_meta" | "biodata",
 ) {
-  const rows = rawLines
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .map((line) => {
-      const idx = line.indexOf(":");
-      if (idx === -1) {
-        return {
-          plain: true,
-          text: resolveText(line, v, raw),
-          bold: boldMatcher(line, ""),
-        };
-      }
-      const label = resolveText(line.slice(0, idx).trim(), v, raw);
-      const val = resolveText(line.slice(idx + 1).trim(), v, raw);
-      return {
-        plain: false,
-        label,
-        value: val,
-        bold: boldMatcher(line, label),
-      };
-    })
-    .filter((row) =>
-      row.plain
-        ? (row.text ?? "").trim() !== ""
-        : raw || (row.value ?? "").trim() !== "",
-    );
+  const rows = keyValueRows(rawLines, v, kind, raw);
 
   return (
-    <div className={"paper-kv" + (indented ? " indented" : "")}>
+    <div className={"paper-kv" + (kind === "biodata" ? " indented" : "")}>
       {rows.map((row, i) =>
         row.plain ? (
           <div className="paper-kv-plain" key={i}>
-            {row.bold ? <strong>{row.text}</strong> : row.text}
+            {row.bold ? <strong>{row.value}</strong> : row.value}
           </div>
         ) : (
           <div className="paper-kv-row" key={i}>
@@ -119,15 +87,7 @@ function renderKeyValueGrid(
 }
 
 function renderRecipient(content: string, v: TemplateVariables, raw: boolean) {
-  const lines = content
-    .split("\n")
-    .map((rawLine) => {
-      const text = resolveText(rawLine, v, raw).trim();
-      const shouldBold =
-        /\{\{\s*(recipientName|companyName)\s*\}\}/.test(rawLine);
-      return { text, bold: shouldBold };
-    })
-    .filter((l) => l.text !== "");
+  const lines = recipientLines(content, v, raw);
   return (
     <div className="paper-recipient">
       {lines.map((l, i) => (
@@ -144,15 +104,15 @@ function renderAttachmentsBlock(
   cfg: TemplateLayoutConfig,
   raw: boolean,
 ) {
-  const files = d.attachments.map((f) => f.trim()).filter(Boolean);
-  const marker = /\{\{\s*attachments\s*\}\}/;
-  if (!marker.test(content)) {
+  const columns = attachmentColumns(d.attachments, cfg.attachmentColumns);
+  const hasFiles = columns[0].length > 0;
+  if (!attachmentsMarker.test(content)) {
     return <p className="paper-text">{resolveText(content, v, raw)}</p>;
   }
-  const [before = "", after = ""] = content.split(marker);
+  const [before = "", after = ""] = content.split(attachmentsMarker);
   const intro = resolveText(before, v, raw).trim();
   const outro = resolveText(after, v, raw).trim();
-  if (raw && !files.length) {
+  if (raw && !hasFiles) {
     return (
       <div className="paper-attachments">
         {intro && <p className="paper-text">{intro}</p>}
@@ -161,7 +121,7 @@ function renderAttachmentsBlock(
       </div>
     );
   }
-  if (!files.length) {
+  if (!hasFiles) {
     return intro || outro ? (
       <div className="paper-attachments">
         {intro && <p className="paper-text">{intro}</p>}
@@ -169,32 +129,20 @@ function renderAttachmentsBlock(
       </div>
     ) : null;
   }
-  const twoCol = cfg.attachmentColumns === 2 && files.length >= 2;
-  const mid = Math.ceil(files.length / 2);
-  const left = twoCol ? files.slice(0, mid) : files;
-  const right = twoCol ? files.slice(mid) : [];
   return (
     <div className="paper-attachments">
       {intro && <p className="paper-text">{intro}</p>}
-      <div className={"paper-att-grid" + (twoCol ? " two-col" : "")}>
-        <ol start={1}>
-          {left.map((f, i) => (
-            <li key={i}>
-              <span>{i + 1}.</span>
-              <span>{f}</span>
-            </li>
-          ))}
-        </ol>
-        {twoCol && right.length > 0 && (
-          <ol start={mid + 1}>
-            {right.map((f, i) => (
-              <li key={i}>
-                <span>{mid + i + 1}.</span>
-                <span>{f}</span>
+      <div className={"paper-att-grid" + (columns.length === 2 ? " two-col" : "")}>
+        {columns.map((column) => (
+          <ol key={column[0].number} start={column[0].number}>
+            {column.map(({ number, text }) => (
+              <li key={number}>
+                <span>{number}.</span>
+                <span>{text}</span>
               </li>
             ))}
           </ol>
-        )}
+        ))}
       </div>
       {outro && <p className="paper-text">{outro}</p>}
     </div>
@@ -302,10 +250,7 @@ export function Paper({
                   b.content,
                   v,
                   raw,
-                  (rawLine, label) =>
-                    /\{\{\s*subject\s*\}\}/.test(rawLine) ||
-                    /^(hal|perihal|subject)$/i.test(label),
-                  false,
+                  b.type,
                 );
                 break;
               case "recipient":
@@ -316,10 +261,7 @@ export function Paper({
                   b.content,
                   v,
                   raw,
-                  (rawLine, label) =>
-                    /\{\{\s*fullName\s*\}\}/.test(rawLine) ||
-                    /^(nama|name)/i.test(label),
-                  true,
+                  b.type,
                 );
                 break;
               case "attachments":

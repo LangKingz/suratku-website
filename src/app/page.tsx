@@ -39,7 +39,7 @@ const faq = [
   ],
   [
     "Bagaimana cara menyimpan surat menjadi PDF?",
-    "Buka surat di editor, pilih Simpan ke PDF, lalu pilih Simpan sebagai PDF sebagai tujuan cetak. Gunakan ukuran A4 dan nonaktifkan header serta footer browser.",
+    "Buka surat di editor dan pilih Simpan ke PDF untuk mengunduh berkas A4. Gunakan tombol Cetak untuk membuka dialog cetak.",
   ],
   [
     "Apakah saya bisa menambahkan tanda tangan?",

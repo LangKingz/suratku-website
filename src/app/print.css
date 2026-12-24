@@ -1,7 +1,8 @@
-@page {
-  size: A4 portrait;
-}
 @media print {
+  @page {
+    size: A4;
+    margin: 0;
+  }
   html,
   body,
   .paper,
@@ -44,13 +45,17 @@
     box-shadow: none !important;
     background: #fff !important;
   }
-  .editor .paper[data-font] {
-    padding: 0 !important;
-    min-height: 0 !important;
+  .editor .paper {
+    width: 210mm;
+    min-height: 297mm;
+    box-sizing: border-box;
     font-size: calc(var(--paper-size) * 1pt) !important;
+    -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
   .editor .paper[data-blocks="true"] {
+    padding: calc(var(--m-top) * 1mm) calc(var(--m-right) * 1mm)
+      calc(var(--m-bottom) * 1mm) calc(var(--m-left) * 1mm) !important;
     line-height: var(--paper-line, 1.45) !important;
   }
   .editor .paper[data-blocks="true"] .paper-block {
@@ -75,8 +80,7 @@
     height: var(--sig-h, 48pt) !important;
   }
   .paper header,
-  .paper .date-line,
-  .paper p:last-of-type {
+  .paper .date-line {
     break-after: avoid;
   }
   .paper .sign,

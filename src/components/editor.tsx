@@ -25,6 +25,7 @@ import type {
 } from "@/lib/types";
 import { statusLabels } from "@/lib/types";
 import { pdfName } from "@/lib/letters";
+import { downloadLetterPdf } from "@/lib/download-letter";
 import { LayoutField, SenderFields, useSignature } from "./fields";
 import {
   AttachmentChecklist,
@@ -39,7 +40,7 @@ import {
   ZoomControls,
   type ZoomMode,
 } from "./studio";
-import { Modal, notifyError, Spinner, useLoad } from "./ui";
+import { notifyError, Spinner, useLoad } from "./ui";
 import { useAuth } from "./auth";
 import {
   attachmentCount,
@@ -221,7 +222,7 @@ function EditorStudio({
     print ? "preview" : "left",
   );
   const [zoom, setZoom] = useState<ZoomMode>("fit");
-  const [pdf, setPdf] = useState(false);
+  const [creatingPdf, setCreatingPdf] = useState(false);
   const [showMsgs, setShowMsgs] = useState(false);
   const [snippetTarget, setSnippetTarget] = useState<string | null>(null);
   const [request, setRequest] = useState(print);
@@ -236,7 +237,7 @@ function EditorStudio({
   const suggestedPdfTitle = pdfName(d);
 
   useEffect(() => {
-    if (!request || sigLoading || pdf) return;
+    if (!request || sigLoading) return;
     let cancelled = false;
     const run = async () => {
       await document.fonts.ready;
@@ -248,20 +249,35 @@ function EditorStudio({
       if (!cancelled) {
         setRequest(false);
         const old = document.title;
-        const restore = () => {
-          document.title = old;
-        };
+        const restore = () => { document.title = old; };
         document.title = suggestedPdfTitle;
         window.addEventListener("afterprint", restore, { once: true });
-        window.print();
-        setTimeout(restore, 1000);
+        try {
+          window.print();
+        } catch {
+          window.removeEventListener("afterprint", restore);
+          restore();
+          toast.error("Gagal membuka dialog cetak.");
+        }
       }
     };
     void run();
     return () => {
       cancelled = true;
     };
-  }, [request, sigLoading, pdf, suggestedPdfTitle, signatureUrl]);
+  }, [request, sigLoading, suggestedPdfTitle, signatureUrl]);
+
+  async function savePdf() {
+    setCreatingPdf(true);
+    try {
+      await downloadLetterPdf(d);
+      toast.success("Unduhan PDF dimulai.");
+    } catch (error) {
+      notifyError(error);
+    } finally {
+      setCreatingPdf(false);
+    }
+  }
 
   function patchBlock(blockId: string, changes: Partial<LetterBlock>) {
     const nextBlocks = blocks.map((b) =>
@@ -408,13 +424,10 @@ function EditorStudio({
     }
   }
 
-  const pageMarginCss = `${cfg.marginTopMm}mm ${cfg.marginRightMm}mm ${cfg.marginBottomMm}mm ${cfg.marginLeftMm}mm`;
-
   return (
     <>
       <StudioShell
         className="editor"
-        extraHead={<style media="print">{`@page { margin: ${pageMarginCss}; }`}</style>}
         draft={d}
         signature={signatureUrl}
         selectedBlockId={selectedId}
@@ -522,10 +535,11 @@ function EditorStudio({
                 type="button"
                 className="btn primary"
                 style={{ minHeight: 34, paddingInline: 13, fontSize: "0.82rem" }}
-                disabled={sigLoading}
-                onClick={() => setPdf(true)}
+                disabled={creatingPdf}
+                onClick={() => void savePdf()}
               >
-                <Download size={15} /> Simpan ke PDF
+                {creatingPdf ? <Spinner /> : <Download size={15} />}
+                {creatingPdf ? "Membuat PDF…" : "Simpan ke PDF"}
               </button>
             </div>
           </>
@@ -819,32 +833,6 @@ function EditorStudio({
           )
         }
       />
-
-      {pdf && (
-        <Modal title="Simpan ke PDF" close={() => setPdf(false)}>
-          {missing.length > 0 && (
-            <p className="hint mb-4">Periksa kembali: {missing.join(", ")}.</p>
-          )}
-          <p className="muted text-sm mb-3">
-            Nama berkas PDF otomatis:{" "}
-            <code className="font-semibold">{suggestedPdfTitle}.pdf</code>
-          </p>
-          <p className="muted text-sm">
-            Pilih <b>Simpan sebagai PDF</b> di tujuan cetak. Gunakan ukuran A4,
-            skala 100%, dan margin default. Nonaktifkan header dan footer
-            browser.
-          </p>
-          <button
-            className="btn primary mt-6"
-            onClick={() => {
-              setPdf(false);
-              setRequest(true);
-            }}
-          >
-            Buka dialog cetak
-          </button>
-        </Modal>
-      )}
 
       {snippetTarget !== null && (
         <SnippetsModal

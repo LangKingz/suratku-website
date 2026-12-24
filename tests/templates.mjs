@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { messages, whatsappMessage } from "../src/lib/letters.ts";
 import {
   DEFAULT_PREFERENCES,
   normalizePreferences,
@@ -7,6 +8,7 @@ import {
 } from "../src/lib/preferences.ts";
 import {
   renderTemplateContent,
+  formalTemplate,
   sample,
   makeDraft,
   missingFields,
@@ -109,6 +111,54 @@ test("all catalogue variables resolve and attachments follow language/order", ()
     draft.attachments = [];
     assert.equal(variables(draft).attachments, "");
   }
+});
+test("empty letter fields remove their surrounding phrases and preserve paragraphs", () => {
+  const data = {
+    ...variables(sample(formalTemplate)),
+    city: " ",
+    jobSource: "",
+    position: "",
+    companyName: "",
+    placement: " ",
+  };
+  const opening = formalTemplate.blocks.find((block) => block.id === "opening");
+  assert.equal(
+    renderTemplateContent(opening.content, data),
+    "Berdasarkan informasi lowongan yang saya peroleh, saya bermaksud melamar. Berikut data diri saya:",
+  );
+  assert.equal(renderTemplateContent("{{city}}, {{date}}\n\nSalam  ,", data), data.date + "\n\nSalam,");
+});
+
+test("WhatsApp styles share optional data while email keeps its existing format", () => {
+  const draft = {
+    ...sample(formalTemplate),
+    senderSnapshot: {
+      ...sample(formalTemplate).senderSnapshot,
+      fullName: "Dina",
+      phone: "08123456789",
+      emailContact: "dina@example.com",
+    },
+    companyName: "PT Contoh",
+    position: "Analis",
+    recipientName: "",
+    placement: "Bandung",
+    jobSource: "portal karier",
+    attachments: [" CV ", "Ijazah", "KTP", "SKCK", "Portofolio", ""],
+  };
+  const formal = whatsappMessage(draft, "formal", new Date(2026, 11, 24, 14));
+  assert.match(formal, /^Selamat siang, Bapak\/Ibu HRD\./);
+  assert.match(formal, /\*Dina\*.*melalui portal karier.*\*Analis\* di \*PT Contoh\* untuk penempatan di Bandung/);
+  assert.match(formal, /• Surat Lamaran, CV, dan berkas pendukung lainnya \(total 5 berkas\)/);
+  assert.match(formal, /08123456789 \| dina@example.com$/);
+  assert.equal(whatsappMessage(draft, "short").split("\n").length, 4);
+  assert.match(whatsappMessage(draft, "follow-up"), /menindaklanjuti lamaran/);
+
+  const empty = { ...draft, placement: " ", jobSource: "", position: "", companyName: "", attachments: [] };
+  for (const style of ["formal", "short", "follow-up"]) {
+    assert.doesNotMatch(whatsappMessage(empty, style), /melalui|penempatan|berkas| {2,}/i);
+  }
+  assert.equal(messages(draft).emailSubject, "Lamaran Pekerjaan - Analis - PT Contoh - Dina");
+  assert.match(messages(draft).emailBody, /1\.  CV \n2\. Ijazah/);
 });
 test("blank fields and unknown variables are flagged, empty attachments are optional", () => {
   const d = sample(seeds[1]);

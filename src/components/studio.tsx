@@ -66,7 +66,6 @@ export function ZoomControls({
 export function StudioShell({
   className = "",
   toolbar,
-  extraHead,
   leftTabs,
   leftContent,
   rightTabs,
@@ -87,7 +86,6 @@ export function StudioShell({
 }: {
   className?: string;
   toolbar: ReactNode;
-  extraHead?: ReactNode;
   leftTabs: ReactNode;
   leftContent: ReactNode;
   rightTabs: ReactNode;
@@ -129,7 +127,6 @@ export function StudioShell({
 
   return (
     <main className={"builder-page " + className}>
-      {extraHead}
       <div className="builder-toolbar no-print">{toolbar}</div>
 
       <div className="builder-mobile-tabs no-print" role="tablist">

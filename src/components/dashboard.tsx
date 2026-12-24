@@ -6,6 +6,7 @@ import {
   Briefcase,
   Calendar,
   Copy,
+  Download,
   ExternalLink,
   FileText,
   LayoutGrid,
@@ -23,6 +24,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { safeJobUrl } from "@/lib/letters";
+import { downloadLetterPdf } from "@/lib/download-letter";
 import {
   deleteApplication,
   duplicateApplication,
@@ -104,6 +106,7 @@ export function Dashboard() {
     [reapplyItem, setReapply] = useState<JobApplication>(),
     [msgItem, setMsgItem] = useState<JobApplication>(),
     [trackingId, setTrackingId] = useState<string>(""),
+    [pdfId, setPdfId] = useState<string>(""),
     [busy, setBusy] = useState("");
 
   if (!data || error) return fallback;
@@ -145,6 +148,35 @@ export function Dashboard() {
     } finally {
       setBusy("");
     }
+  }
+
+  async function savePdf(application: JobApplication) {
+    setPdfId(application.id);
+    try {
+      await downloadLetterPdf(toDraft(application));
+      toast.success("Unduhan PDF dimulai.");
+    } catch (error) {
+      notifyError(error);
+    } finally {
+      setPdfId("");
+    }
+  }
+
+  function pdfButton(application: JobApplication) {
+    const loading = pdfId === application.id;
+    const label = loading ? "Membuat PDF…" : "Unduh PDF";
+    return (
+      <button
+        type="button"
+        className="icon"
+        title={label}
+        aria-label={label}
+        disabled={!!pdfId}
+        onClick={() => void savePdf(application)}
+      >
+        {loading ? <Spinner /> : <Download size={15} />}
+      </button>
+    );
   }
 
   async function quickStatus(a: JobApplication, next: ApplicationStatus) {
@@ -368,9 +400,10 @@ export function Dashboard() {
                           >
                             <Mail size={15} />
                           </button>
+                          {pdfButton(a)}
                           <Link
                             className="icon"
-                            title="Cetak / PDF"
+                            title="Cetak"
                             aria-label="Cetak"
                             href={"/editor/" + a.id + "?print=1"}
                           >
@@ -528,6 +561,7 @@ export function Dashboard() {
                             >
                               {busy === a.id ? <Spinner /> : <Copy />}
                             </button>
+                            {pdfButton(a)}
                             <Link
                               className="icon"
                               title="Cetak"

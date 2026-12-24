@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { commonFiles, messages } from "@/lib/letters";
+import { commonFiles, messages, whatsappMessage, type WhatsAppStyle } from "@/lib/letters";
 import { deleteSnippet, getSnippets, saveSnippet } from "@/lib/services";
 import type { Draft, Snippet, SnippetInput } from "@/lib/types";
 import { Modal, notifyError, Spinner, useLoad } from "./ui";
@@ -454,6 +454,12 @@ export function SnippetsModal({
   );
 }
 
+const whatsAppStyles: { value: WhatsAppStyle; label: string }[] = [
+  { value: "formal", label: "Formal" },
+  { value: "short", label: "Singkat" },
+  { value: "follow-up", label: "Follow-Up" },
+];
+
 export function MessagesModal({
   draft,
   close,
@@ -462,14 +468,16 @@ export function MessagesModal({
   close: () => void;
 }) {
   const [tab, setTab] = useState<"email" | "wa">("email");
+  const [waStyle, setWaStyle] = useState<WhatsAppStyle>("formal");
   const [copied, setCopied] = useState<string>("");
   const generated = messages(draft);
+  const whatsapp = whatsappMessage(draft, waStyle);
 
   async function copy(label: string, text: string) {
     try {
       await navigator.clipboard.writeText(text);
       setCopied(label);
-      toast.success(`${label} disalin ke clipboard.`);
+      toast.success(label === "Pesan WA" ? "Pesan WA disalin" : `${label} disalin ke clipboard.`);
       setTimeout(() => setCopied((c) => (c === label ? "" : c)), 1800);
     } catch {
       toast.error("Gagal menyalin teks. Salin secara manual.");
@@ -533,19 +541,41 @@ export function MessagesModal({
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="row">
-            <strong className="text-sm">Pesan WhatsApp ke HRD</strong>
+          <div className="tabs flex-wrap" role="group" aria-label="Gaya pesan WhatsApp">
+            {whatsAppStyles.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={waStyle === value}
+                onClick={() => {
+                  setCopied("");
+                  setWaStyle(value);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="msg-box">{whatsapp}</div>
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               className="btn primary"
               style={{ minHeight: 34, paddingInline: 12, fontSize: "0.82rem" }}
-              onClick={() => void copy("Pesan WhatsApp", generated.whatsapp)}
+              onClick={() => void copy("Pesan WA", whatsapp)}
             >
-              {copied === "Pesan WhatsApp" ? <Check size={14} /> : <Copy size={14} />}
-              Salin Pesan WA
+              {copied === "Pesan WA" ? <Check size={14} /> : <Copy size={14} />}
+              Salin Pesan
             </button>
+            <a
+              className="btn"
+              href={`https://wa.me/?text=${encodeURIComponent(whatsapp)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <MessageCircle size={14} /> Buka di WhatsApp
+            </a>
           </div>
-          <div className="msg-box">{generated.whatsapp}</div>
         </div>
       )}
     </Modal>

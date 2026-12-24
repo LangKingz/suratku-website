@@ -131,15 +131,40 @@ export function normalizeSender(
   };
 }
 
+const emptyFieldPhrases = {
+  jobSource: /\bmelalui[ \t]+\{\{\s*jobSource\s*\}\}/gi,
+  placement: /\b(?:untuk[ \t]+)?penempatan(?:[ \t]+di)?[ \t]+\{\{\s*placement\s*\}\}/gi,
+  position: /\b(?:(?:untuk[ \t]+)?posisi[ \t]+\{\{\s*position\s*\}\}|for[ \t]+the[ \t]+\{\{\s*position\s*\}\}[ \t]+position\b)/gi,
+  companyName: /\b(?:di|at)[ \t]+\{\{\s*companyName\s*\}\}/gi,
+} as const;
+
 export function renderTemplateContent(
   templateText: string,
   data: TemplateVariables,
 ): string {
-  return templateText.replace(
-    /\{\{\s*(\w+)\s*\}\}/g,
-    (match: string, key: string) =>
-      Object.hasOwn(data, key) ? data[key as keyof TemplateVariables] : match,
-  );
+  let content = templateText;
+  if (!data.position.trim()) {
+    content = content.replace(
+      /\bmengisi[ \t]+posisi[ \t]+\{\{\s*position\s*\}\}/gi,
+      "melamar pekerjaan",
+    );
+  }
+  for (const field of Object.keys(emptyFieldPhrases) as (keyof typeof emptyFieldPhrases)[]) {
+    if (!data[field].trim()) content = content.replace(emptyFieldPhrases[field], "");
+  }
+  if (!data.city.trim() || !data.date.trim()) {
+    content = content.replace(
+      /\{\{\s*city\s*\}\},[ \t]*\{\{\s*date\s*\}\}/g,
+      data.date.trim() ? "{{date}}" : "{{city}}",
+    );
+  }
+  return content
+    .replace(/\{\{\s*(\w+)\s*\}\}/g, (match: string, key: string) =>
+      Object.hasOwn(data, key) ? data[key as keyof TemplateVariables].trim() : match,
+    )
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/[ \t]+([,.;])/g, "$1")
+    .replace(/^[ \t]+|[ \t]+$/gm, "");
 }
 export function dateInput() {
   const now = new Date();
