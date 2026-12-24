@@ -1,0 +1,7 @@
+# Aset landing page
+
+Foto meja di [desk.png](../public/desk.png) dibuat dengan ImageGen bawaan. Surat, nama, isi, dan tanda tangan contoh dirender terpisah di HTML dan SVG; foto tidak digunakan dalam dokumen cetak.
+
+Prompt:
+
+> Use case: product-mockup. Square 1:1 photorealistic editorial photograph for the background of a premium stationery website. Direct overhead 90 degree flat lay of a serene, extremely pale almost-white mint grey desk surface. STRICT composition: keep the left 78 percent of the entire photo COMPLETELY EMPTY, clean desk, for me to composite a large important paper on later; don't draw that paper. In the top right corner only, a real small branch of natural, deep green slender olive leaves enters from beyond the right and top edges, sunlit, growing diagonally toward the center but confined to the upper right corner. At the right near the lower right corner place ONE beautiful expensive slim dark forest-green lacquer and brushed brass gold trim rollerball pen, unbranded, diagonally downwards pointing to bottom-left, tip at x=80%, y=90%, its top at x=97%, y=49%. Visible gold pocket clip and gold tapered writing tip. Beautiful soft diagonal window light and organic blurred shadows of leaves on the right half of the pale cool mint surface. Bright high-key, sophisticated commercial product still, soft natural contact shadows. No papers, no letters, no text, no hands, no gadgets, no other items, no graphic design.

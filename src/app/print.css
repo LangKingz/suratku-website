@@ -1,0 +1,86 @@
+@page {
+  size: A4 portrait;
+}
+@media print {
+  html,
+  body,
+  .paper,
+  .paper * {
+    color-scheme: light !important;
+    color: #000 !important;
+    background-color: #fff !important;
+  }
+  body:has(.editor),
+  body:has(.editor) * {
+    background: white;
+    box-shadow: none !important;
+  }
+  body:has(.editor) .topbar,
+  body:has(.editor) .no-print,
+  [data-sonner-toaster],
+  dialog,
+  nextjs-portal {
+    display: none !important;
+  }
+  body:has(.editor),
+  body:has(.editor) .editor,
+  body:has(.editor) .builder-page,
+  body:has(.editor) .builder-grid,
+  body:has(.editor) .builder-center,
+  body:has(.editor) .builder-canvas-wrap,
+  body:has(.editor) .workspace,
+  body:has(.editor) .preview,
+  body:has(.editor) .paper-frame {
+    display: block !important;
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+    width: auto !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    container-type: normal !important;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
+  .editor .paper[data-font] {
+    padding: 0 !important;
+    min-height: 0 !important;
+    font-size: calc(var(--paper-size) * 1pt) !important;
+    print-color-adjust: exact;
+  }
+  .editor .paper[data-blocks="true"] {
+    line-height: var(--paper-line, 1.45) !important;
+  }
+  .editor .paper[data-blocks="true"] .paper-block {
+    margin-top: var(--b-top, 0pt) !important;
+    margin-bottom: var(--b-bottom, 7.5pt) !important;
+    outline: none !important;
+    background: transparent !important;
+  }
+  .paper-guides,
+  .paper-block-tag,
+  .paper-empty-block {
+    display: none !important;
+  }
+  .paper-block[data-block-type="subject_meta"],
+  .paper-block[data-block-type="recipient"],
+  .paper-block[data-block-type="biodata"],
+  .paper-block[data-block-type="attachments"],
+  .paper-block[data-block-type="signature"] {
+    break-inside: avoid;
+  }
+  .paper-sign-space {
+    height: var(--sig-h, 48pt) !important;
+  }
+  .paper header,
+  .paper .date-line,
+  .paper p:last-of-type {
+    break-after: avoid;
+  }
+  .paper .sign,
+  .paper .paper-sign {
+    break-inside: avoid;
+  }
+}

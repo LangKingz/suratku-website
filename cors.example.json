@@ -1,0 +1,8 @@
+[
+  {
+    "origin": ["http://localhost:3000", "https://suratku.example.com"],
+    "method": ["GET", "HEAD"],
+    "responseHeader": ["Content-Type", "Content-Length", "Content-Range"],
+    "maxAgeSeconds": 3600
+  }
+]

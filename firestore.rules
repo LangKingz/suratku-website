@@ -1,0 +1,145 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function loggedIn() {
+   return request.auth != null && request.auth.token.firebase.sign_in_provider == 'google.com';
+  }
+  function owner(uid) {return loggedIn() && request.auth.uid == uid;}
+  function admin() {
+   return loggedIn() && get(/databases/$(database)/documents/lamaran_users/$(request.auth.uid)).data.role == 'admin';
+  }
+  function text(value) {return value is string && value.size() <= 2000;}
+  function title(value) {return value is string && value.size() <= 160;}
+  function extra(d) {
+   return (!('gender' in d) || text(d.gender))
+    && (!('jobSource' in d) || text(d.jobSource))
+    && (!('placement' in d) || text(d.placement))
+    && (!('subject' in d) || text(d.subject))
+    && (!('attachmentLabel' in d) || text(d.attachmentLabel))
+    && (!('recipientBranch' in d) || text(d.recipientBranch))
+    && (!('jobUrl' in d) || text(d.jobUrl))
+    && (!('appliedDate' in d) || text(d.appliedDate))
+    && (!('notes' in d) || text(d.notes))
+    && (!('appliedDate' in d) || d.appliedDate == '' || d.appliedDate.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'));
+  }
+  function between(n,lo,hi) {return n is number && n >= lo && n <= hi;}
+  function layout(c) {
+   return c is map && c.keys().hasOnly(['fontFamily','fontSizePt','lineHeight','marginTopMm','marginRightMm','marginBottomMm','marginLeftMm','attachmentColumns','signatureAlign','showSignatureContact','signatureHeightPx'])
+    && c.fontFamily in ['sans','serif'] && between(c.fontSizePt,9,12) && between(c.lineHeight,1.2,1.8)
+    && between(c.marginTopMm,10,30) && between(c.marginRightMm,10,30) && between(c.marginBottomMm,10,30) && between(c.marginLeftMm,10,30)
+    && c.attachmentColumns in [1,2] && c.signatureAlign in ['left','right'] && c.showSignatureContact is bool
+    && (!('signatureHeightPx' in c) || between(c.signatureHeightPx,40,100));
+  }
+  // Firestore does not support list iteration. Validate the entire array with
+  // the shared per-block schema at the application boundary.
+  function blocks(a) {
+   return a is list && a.size()>0 && a.size()<=14;
+  }
+  function validSignatureUrl(url,uid) {
+   return url is string && (
+    url == '' ||
+    (url.size() <= 220000 && url.matches('data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+')) ||
+    (url.size() <= 2000 && url.matches('signatures/[^/]+/[a-z0-9-]+') && url.split('/')[1] == uid)
+   );
+  }
+  function regionFields(s) {
+   return (!('provinceId' in s) || text(s.provinceId))
+    && (!('provinceName' in s) || text(s.provinceName))
+    && (!('cityId' in s) || text(s.cityId))
+    && (!('birthProvinceId' in s) || text(s.birthProvinceId))
+    && (!('birthCityId' in s) || text(s.birthCityId))
+    && (!('birthPlace' in s) || text(s.birthPlace))
+    && (!('birthDate' in s) || (text(s.birthDate) && (s.birthDate == '' || s.birthDate.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'))));
+  }
+  function sender(s,uid) {
+   return s is map && s.keys().hasOnly(['fullName','birthInfo','address','phone','emailContact','education','city','signatureUrl','provinceId','provinceName','cityId','birthProvinceId','birthCityId','birthPlace','birthDate','gender','jobSource','placement','subject','attachmentLabel','recipientBranch','jobUrl','appliedDate','notes']) && extra(s) && regionFields(s)
+    && text(s.fullName) && text(s.birthInfo) && text(s.address) && text(s.phone)
+    && text(s.emailContact) && text(s.education) && text(s.city) && validSignatureUrl(s.signatureUrl,uid);
+  }
+  function files(a) {
+   return a is list && a.size() <= 12
+    && (a.size() <= 0 || text(a[0]))
+    && (a.size() <= 1 || text(a[1]))
+    && (a.size() <= 2 || text(a[2]))
+    && (a.size() <= 3 || text(a[3]))
+    && (a.size() <= 4 || text(a[4]))
+    && (a.size() <= 5 || text(a[5]))
+    && (a.size() <= 6 || text(a[6]))
+    && (a.size() <= 7 || text(a[7]))
+    && (a.size() <= 8 || text(a[8]))
+    && (a.size() <= 9 || text(a[9]))
+    && (a.size() <= 10 || text(a[10]))
+    && (a.size() <= 11 || text(a[11]));
+  }
+  function common(d) {
+   return title(d.title) && d.language in ['id','en'] && d.layoutStyle in ['classic','modern','minimal','formal-id']
+    && (!('blocks' in d) || blocks(d.blocks)) && (!('layoutConfig' in d) || layout(d.layoutConfig))
+    && d.bodyContent is string && d.bodyContent.size() <= 20000
+    && d.updatedAt == request.time;
+  }
+  match /lamaran_users/{uid} {
+   function validPreferences(p) {
+    return p is map
+     && p.keys().hasOnly(['theme','defaultFont','defaultFontSize','defaultMargin','defaultLanguage','autoSave'])
+     && p.theme in ['light','dark','system'] && p.defaultFont in ['sans','serif']
+     && p.defaultFontSize in ['sm','md','lg'] && p.defaultMargin in ['compact','normal','wide']
+     && p.defaultLanguage in ['id','en'] && p.autoSave is bool;
+   }
+   allow get: if owner(uid) || admin();
+   allow list: if admin();
+   allow create: if owner(uid) && request.resource.data.keys().hasOnly(['uid','displayName','photoURL','email','role','defaultData','preferences','createdAt','updatedAt'])
+    && (!('preferences' in request.resource.data) || validPreferences(request.resource.data.preferences))
+    && request.resource.data.uid == uid && request.resource.data.role == 'user'
+    && request.resource.data.email == request.auth.token.email
+    && text(request.resource.data.displayName) && text(request.resource.data.photoURL)
+    && sender(request.resource.data.defaultData,uid)
+    && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+   allow update: if request.resource.data.updatedAt == request.time && (
+    (owner(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['defaultData','updatedAt'])
+     && sender(request.resource.data.defaultData,uid)) ||
+    (owner(uid) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['preferences','updatedAt'])
+     && validPreferences(request.resource.data.preferences)) ||
+    (!owner(uid) && admin() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role','updatedAt'])
+     && request.resource.data.role in ['user','admin']));
+  }
+  match /templates/{id} {
+   function valid(d) {
+    return d.keys().hasOnly(['title','slug','category','description','language','isActive','layoutStyle','bodyContent','defaultAttachments','blocks','layoutConfig','createdBy','createdAt','updatedAt'])
+     && common(d) && d.title.size() > 0 && text(d.slug) && d.slug.matches('[a-z0-9]+(-[a-z0-9]+)*')
+     && text(d.category) && d.category.size()>0 && text(d.description) && d.isActive is bool && files(d.defaultAttachments);
+   }
+   allow read: if resource.data.isActive == true || admin();
+   allow create: if admin() && valid(request.resource.data) && request.resource.data.createdAt == request.time && request.resource.data.createdBy == request.auth.uid;
+   allow update: if admin() && valid(request.resource.data) && request.resource.data.createdBy == resource.data.createdBy && request.resource.data.createdAt == resource.data.createdAt;
+   allow delete: if admin();
+  }
+  match /lamaran_snippets/{id} {
+   function valid(d) {
+    return d.keys().hasOnly(['userId','title','category','content','createdAt','updatedAt'])
+     && owner(d.userId) && title(d.title) && d.title.size()>0
+     && d.category in ['pembuka','pengalaman','penutup','lainnya']
+     && d.content is string && d.content.size()>0 && d.content.size()<=5000 && d.updatedAt==request.time;
+   }
+   allow read,delete: if owner(resource.data.userId);
+   allow create: if valid(request.resource.data) && request.resource.data.createdAt==request.time;
+   allow update: if owner(resource.data.userId) && valid(request.resource.data) && request.resource.data.createdAt==resource.data.createdAt;
+  }
+  match /applications/{id} {
+   function valid(d) {
+    return d.keys().hasOnly(['userId','templateId','title','companyName','recipientName','companyAddress','position','letterDate','city','senderSnapshot','attachments','customAttachments','blocks','layoutConfig','gender','jobSource','placement','subject','attachmentLabel','recipientBranch','jobUrl','appliedDate','notes','bodyContent','layoutStyle','status','language','createdAt','updatedAt'])
+     && owner(d.userId) && common(d) && text(d.templateId) && d.templateId.size()>0
+     && text(d.companyName) && text(d.recipientName) && text(d.companyAddress) && text(d.position)
+     && text(d.letterDate) && (d.letterDate == '' || d.letterDate.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}'))
+     && text(d.city) && sender(d.senderSnapshot,d.userId) && files(d.attachments)
+     && extra(d) && (!('customAttachments' in d) || files(d.customAttachments))
+     && d.status in ['draft','ready','sent','test','interview','accepted','rejected'];
+   }
+   allow read: if owner(resource.data.userId) || admin();
+   allow create: if valid(request.resource.data) && request.resource.data.createdAt == request.time;
+   allow update: if owner(resource.data.userId) && valid(request.resource.data)
+    && request.resource.data.createdAt == resource.data.createdAt && request.resource.data.templateId == resource.data.templateId
+    && request.resource.data.language == resource.data.language;
+   allow delete: if owner(resource.data.userId);
+  }
+ }
+}
